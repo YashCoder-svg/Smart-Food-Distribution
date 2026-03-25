@@ -1,0 +1,5 @@
+cluster,cluster_label,cluster_tier,cluster_rank,restaurants_count,avg_surplus_kg
+0,Waste Hotspot - Critical,Critical,1,63,49.713227513227515
+2,Waste Hotspot - High,High,2,25,33.654666666666664
+3,Waste Hotspot - Medium,Medium,3,56,31.96904761904762
+1,Waste Hotspot - Low,Low,4,56,18.794642857142858

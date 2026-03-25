@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Location Search with Autocomplete - EcoRoute AI</title>
+    
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            color: #f8fafc;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            background: linear-gradient(to right, #38bdf8, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 10px;
+            font-weight: 800;
+        }
+
+        .header p {
+            color: #94a3b8;
+            font-size: 1.1rem;
+        }
+
+        .search-container {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 30px;
+            max-width: 600px;
+            margin: 0 auto 40px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        .search-label {
+            display: block;
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 12px;
+            color: #cbd5e1;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .search-input-wrapper {
+            position: relative;
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 14px 16px 14px 44px;
+            font-size: 1rem;
+            border: 2px solid rgba(139, 92, 246, 0.3);
+            border-radius: 12px;
+            background: rgba(15, 23, 42, 0.8);
+            color: #f8fafc;
+            transition: all 0.3s ease;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: rgba(139, 92, 246, 0.8);
+            background: rgba(15, 23, 42, 0.95);
+            box-shadow: 0 0 20px rgba(139, 92, 246, 0.3);
+        }
+
+        .search-icon {
+            position: absolute;
+            left: 12px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1.2rem;
+            color: #64748b;
+        }
+
+        /* Autocomplete Dropdown */
+        .suggestions-dropdown {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            margin-top: 8px;
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid rgba(139, 92, 246, 0.5);
+            border-radius: 12px;
+            max-height: 300px;
+            overflow-y: auto;
+            z-index: 1000;
+            display: none;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(10px);
+        }
+
+        .suggestions-dropdown.show {
+            display: block;
+        }
+
+        .suggestion-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover {
+            background: rgba(139, 92, 246, 0.2);
+            padding-left: 20px;
+        }
+
+        .suggestion-icon {
+            font-size: 1rem;
+            color: #38bdf8;
+            min-width: 20px;
+        }
+
+        .suggestion-text {
+            flex: 1;
+        }
+
+        .suggestion-name {
+            font-weight: 600;
+            color: #f8fafc;
+            font-size: 0.95rem;
+        }
+
+        .suggestion-region {
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        .no-suggestions {
+            padding: 16px;
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.9rem;
+        }
+
+        .loading {
+            padding: 12px 16px;
+            text-align: center;
+            color: #38bdf8;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border: 2px solid rgba(56, 189, 248, 0.2);
+            border-top-color: #38bdf8;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Selected Location Info */
+        .location-info {
+            margin-top: 20px;
+            padding: 16px;
+            background: rgba(74, 222, 128, 0.1);
+            border: 1px solid rgba(74, 222, 128, 0.3);
+            border-radius: 12px;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        .location-info.show {
+            display: block;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .location-info-title {
+            font-weight: 600;
+            color: #4ade80;
+            margin-bottom: 8px;
+            font-size: 0.95rem;
+        }
+
+        .location-info-content {
+            color: #cbd5e1;
+            font-size: 0.9rem;
+        }
+
+        .coordinates {
+            font-family: 'Courier New', monospace;
+            margin-top: 8px;
+            padding: 8px;
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            color: #38bdf8;
+        }
+
+        /* Map Container */
+        .map-section {
+            background: rgba(30, 41, 59, 0.6);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 20px;
+            margin-top: 40px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+        }
+
+        .map-title {
+            font-size: 1.3rem;
+            font-weight: 700;
+            color: #f8fafc;
+            margin-bottom: 16px;
+        }
+
+        #map {
+            width: 100%;
+            height: 450px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1px solid rgba(139, 92, 246, 0.2);
+        }
+
+        /* Error Message */
+        .error-message {
+            color: #ef4444;
+            font-size: 0.9rem;
+            margin-top: 8px;
+            display: none;
+            animation: slideIn 0.3s ease;
+        }
+
+        .error-message.show {
+            display: block;
+        }
+
+        /* Status Badge */
+        .status-badge {
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            margin-left: 10px;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .status-badge.loading {
+            background: rgba(59, 130, 246, 0.2);
+            color: #38bdf8;
+        }
+
+        .status-badge.success {
+            background: rgba(74, 222, 128, 0.2);
+            color: #4ade80;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+
+            .search-container {
+                padding: 20px;
+            }
+
+            #map {
+                height: 300px;
+            }
+        }
+
+        /* Scrollbar styling */
+        .suggestions-dropdown::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .suggestions-dropdown::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        .suggestions-dropdown::-webkit-scrollbar-thumb {
+            background: rgba(139, 92, 246, 0.5);
+            border-radius: 10px;
+        }
+
+        .suggestions-dropdown::-webkit-scrollbar-thumb:hover {
+            background: rgba(139, 92, 246, 0.8);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🌍 Location Search</h1>
+            <p>Find Indian cities and center the map for redistribution analysis</p>
+        </div>
+
+        <div class="search-container">
+            <label class="search-label" for="locationSearch">Search for a city in India</label>
+            
+            <div class="search-input-wrapper">
+                <span class="search-icon">🔍</span>
+                <input 
+                    type="text" 
+                    id="locationSearch" 
+                    class="search-input" 
+                    placeholder="Type a city name (e.g., Chennai, Mumbai, Delhi)..."
+                    autocomplete="off"
+                />
+                <span id="statusBadge" class="status-badge"></span>
+
+                <!-- Autocomplete Dropdown -->
+                <div id="suggestionsDropdown" class="suggestions-dropdown">
+                    <div id="suggestionsList"></div>
+                </div>
+            </div>
+
+            <div id="errorMessage" class="error-message"></div>
+
+            <!-- Location Info Display -->
+            <div id="locationInfo" class="location-info">
+                <div class="location-info-title">✓ Location Selected</div>
+                <div class="location-info-content">
+                    <strong id="selectedLocation"></strong>
+                    <div class="coordinates">
+                        Lat: <span id="selectedLat"></span><br>
+                        Lng: <span id="selectedLng"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Map Section -->
+        <div class="map-section">
+            <div class="map-title">📍 Interactive Map</div>
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+    <script>
+        // ============================================
+        // LOCATION SEARCH WITH AUTOCOMPLETE
+        // ============================================
+
+        // State Management
+        const state = {
+            searchQuery: '',
+            suggestions: [],
+            selectedLocation: null,
+            lastFetchTime: 0,
+            map: null,
+            searchMarker: null,
+            debounceTimer: null,
+            isLoading: false
+        };
+
+        // Configuration
+        const config = {
+            debounceDelay: 300,
+            maxSuggestions: 5,
+            minQueryLength: 2,
+            nomiatimApi: 'https://nominatim.openstreetmap.org/search',
+            defaultCenter: [20.5937, 78.9629], // India center
+            defaultZoom: 5
+        };
+
+        // Get DOM Elements
+        const searchInput = document.getElementById('locationSearch');
+        const suggestionsDropdown = document.getElementById('suggestionsDropdown');
+        const suggestionsList = document.getElementById('suggestionsList');
+        const errorMessage = document.getElementById('errorMessage');
+        const locationInfo = document.getElementById('locationInfo');
+        const statusBadge = document.getElementById('statusBadge');
+
+        // ============================================
+        // MAP INITIALIZATION
+        // ============================================
+        function initializeMap() {
+            state.map = L.map('map').setView(config.defaultCenter, config.defaultZoom);
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '© OpenStreetMap contributors, © CARTO',
+                maxZoom: 19,
+                className: 'map-tiles'
+            }).addTo(state.map);
+
+            // Add attribution for Nominatim
+            state.map.attributionControl.addAttribution('© Nominatim / OpenStreetMap');
+
+            return state.map;
+        }
+
+        // ============================================
+        // DEBOUNCE FUNCTION
+        // ============================================
+        function debounce(func, delay) {
+            return function (...args) {
+                clearTimeout(state.debounceTimer);
+                state.debounceTimer = setTimeout(() => func(...args), delay);
+            };
+        }
+
+        // ============================================
+        // FETCH LOCATION SUGGESTIONS
+        // ============================================
+        async function fetchLocationSuggestions(query) {
+            if (!query || query.length < config.minQueryLength) {
+                hideSuggestions();
+                return;
+            }
+
+            showLoading();
+            clearError();
+            state.isLoading = true;
+            updateStatusBadge('loading', 'Searching...');
+
+            try {
+                // Build API URL with India country code restriction
+                const params = new URLSearchParams({
+                    format: 'json',
+                    q: query,
+                    countrycodes: 'in', // Restrict to India
+                    limit: config.maxSuggestions,
+                    'accept-language': 'en'
+                });
+
+                const url = `${config.nomiatimApi}?${params.toString()}`;
+
+                // Add User-Agent header (required by Nominatim)
+                const response = await fetch(url, {
+                    headers: {
+                        'User-Agent': 'EcoRouteAI/1.0'
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API error: ${response.status}`);
+                }
+
+                const data = await response.json();
+                state.suggestions = data;
+
+                if (data.length === 0) {
+                    showNoSuggestions();
+                } else {
+                    renderSuggestions(data);
+                }
+
+                updateStatusBadge('success', `Found ${data.length} location(s)`);
+            } catch (error) {
+                console.error('Error fetching suggestions:', error);
+                showError(`Unable to fetch suggestions: ${error.message}`);
+                updateStatusBadge('', '');
+            } finally {
+                state.isLoading = false;
+            }
+        }
+
+        // ============================================
+        // RENDER SUGGESTIONS DROPDOWN
+        // ============================================
+        function renderSuggestions(suggestions) {
+            suggestionsList.innerHTML = '';
+
+            suggestions.forEach((location, index) => {
+                const item = document.createElement('div');
+                item.className = 'suggestion-item';
+                
+                // Extract city name and region
+                const parts = location.display_name.split(',');
+                const cityName = parts[0].trim();
+                const region = parts.slice(1, 3).join(',').trim();
+
+                item.innerHTML = `
+                    <span class="suggestion-icon">📍</span>
+                    <div class="suggestion-text">
+                        <div class="suggestion-name">${cityName}</div>
+                        <div class="suggestion-region">${region}</div>
+                    </div>
+                `;
+
+                item.addEventListener('click', () => {
+                    selectLocation(location, cityName);
+                });
+
+                suggestionsList.appendChild(item);
+            });
+
+            showSuggestions();
+        }
+
+        // ============================================
+        // SELECT LOCATION FROM DROPDOWN
+        // ============================================
+        function selectLocation(location, displayName) {
+            const lat = parseFloat(location.lat);
+            const lng = parseFloat(location.lon);
+
+            state.selectedLocation = {
+                name: displayName,
+                lat: lat,
+                lng: lng,
+                displayName: location.display_name
+            };
+
+            // Update search input
+            searchInput.value = displayName;
+
+            // Update location info display
+            showLocationInfo(displayName, lat, lng);
+
+            // Center map on selected location
+            centerMapOnLocation(lat, lng, displayName);
+
+            // Place marker
+            placeSearchMarker(lat, lng, displayName);
+
+            // Hide dropdown
+            hideSuggestions();
+
+            // Notify parent application (for Streamlit integration)
+            notifyLocationSelected(displayName, lat, lng);
+        }
+
+        // ============================================
+        // CENTER MAP ON LOCATION
+        // ============================================
+        function centerMapOnLocation(lat, lng, name) {
+            state.map.setView([lat, lng], 12, {
+                animate: true,
+                duration: 1
+            });
+        }
+
+        // ============================================
+        // PLACE MARKER ON MAP
+        // ============================================
+        function placeSearchMarker(lat, lng, name) {
+            // Remove previous marker if exists
+            if (state.searchMarker) {
+                state.map.removeLayer(state.searchMarker);
+            }
+
+            // Create custom icon
+            const customIcon = L.divIcon({
+                html: `
+                    <div style="
+                        background: linear-gradient(135deg, #38bdf8, #8b5cf6);
+                        color: white;
+                        border-radius: 50%;
+                        width: 40px;
+                        height: 40px;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                        font-weight: bold;
+                        font-size: 1.2em;
+                        border: 3px solid white;
+                        box-shadow: 0 4px 12px rgba(56, 189, 248, 0.4);
+                    ">
+                        📍
+                    </div>
+                `,
+                iconSize: [40, 40],
+                className: 'custom-marker'
+            });
+
+            state.searchMarker = L.marker([lat, lng], {
+                icon: customIcon,
+                title: name,
+                zIndexOffset: 1000
+            }).addTo(state.map);
+
+            // Bind popup
+            state.searchMarker.bindPopup(`
+                <div style="font-family: Outfit, sans-serif; color: #1e293b;">
+                    <strong>${name}</strong><br/>
+                    <small>Lat: ${lat.toFixed(4)}<br/>Lng: ${lng.toFixed(4)}</small>
+                </div>
+            `);
+        }
+
+        // ============================================
+        // DISPLAY LOCATION INFO
+        // ============================================
+        function showLocationInfo(name, lat, lng) {
+            document.getElementById('selectedLocation').textContent = name;
+            document.getElementById('selectedLat').textContent = lat.toFixed(6);
+            document.getElementById('selectedLng').textContent = lng.toFixed(6);
+            locationInfo.classList.add('show');
+        }
+
+        // ============================================
+        // UI HELPERS
+        // ============================================
+        function showSuggestions() {
+            suggestionsDropdown.classList.add('show');
+        }
+
+        function hideSuggestions() {
+            suggestionsDropdown.classList.remove('show');
+        }
+
+        function showLoading() {
+            suggestionsList.innerHTML = `
+                <div class="loading">
+                    <span class="spinner"></span>
+                    Searching Indian cities...
+                </div>
+            `;
+            showSuggestions();
+        }
+
+        function showNoSuggestions() {
+            suggestionsList.innerHTML = `
+                <div class="no-suggestions">
+                    No Indian cities found matching "${searchInput.value}"<br>
+                    <small>Try a different spelling or city name</small>
+                </div>
+            `;
+            showSuggestions();
+        }
+
+        function showError(message) {
+            errorMessage.textContent = `⚠️ ${message}`;
+            errorMessage.classList.add('show');
+        }
+
+        function clearError() {
+            errorMessage.classList.remove('show');
+            errorMessage.textContent = '';
+        }
+
+        function updateStatusBadge(type, text) {
+            if (!text) {
+                statusBadge.innerHTML = '';
+                statusBadge.className = 'status-badge';
+                return;
+            }
+            statusBadge.textContent = text;
+            statusBadge.className = `status-badge ${type}`;
+        }
+
+        // ============================================
+        // EVENT LISTENERS
+        // ============================================
+
+        // Debounced search input listener
+        const debouncedSearch = debounce((query) => {
+            state.searchQuery = query;
+            if (query.length >= config.minQueryLength) {
+                fetchLocationSuggestions(query);
+            } else {
+                hideSuggestions();
+                updateStatusBadge('', '');
+            }
+        }, config.debounceDelay);
+
+        searchInput.addEventListener('input', (e) => {
+            const query = e.target.value.trim();
+            if (query.length === 0) {
+                hideSuggestions();
+                locationInfo.classList.remove('show');
+                updateStatusBadge('', '');
+                clearError();
+            } else {
+                debouncedSearch(query);
+            }
+        });
+
+        // Close suggestions when clicking outside
+        document.addEventListener('click', (e) => {
+            if (!e.target.closest('.search-input-wrapper')) {
+                hideSuggestions();
+            }
+        });
+
+        // Focus styling
+        searchInput.addEventListener('focus', () => {
+            if (state.suggestions.length > 0) {
+                showSuggestions();
+            }
+        });
+
+        // ============================================
+        // NOTIFICATION FOR STREAMLIT / PARENT APP
+        // ============================================
+        function notifyLocationSelected(name, lat, lng) {
+            // Dispatch custom event for parent application
+            window.dispatchEvent(new CustomEvent('locationSelected', {
+                detail: {
+                    city: name,
+                    latitude: lat,
+                    longitude: lng,
+                    timestamp: new Date().toISOString()
+                }
+            }));
+
+            console.log('Location selected:', { name, lat, lng });
+        }
+
+        // ============================================
+        // INITIALIZATION
+        // ============================================
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeMap();
+            console.log('Location Search Initialized');
+            console.log('Configuration:', config);
+        });
+
+        // Expose functions globally for Streamlit integration
+        window.LocationSearch = {
+            selectLocation,
+            getSelectedLocation: () => state.selectedLocation,
+            setLocation: (lat, lng, name) => {
+                selectLocation({ lat, lon: lng, display_name: name }, name);
+            }
+        };
+    </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+cluster,cluster_label,cluster_tier,cluster_rank,regions_count,avg_demand_kg
+1,Demand Hotspot - Critical,Critical,1,2,55.71666666666667
+2,Demand Hotspot - High,High,2,3,22.71111111111111
+0,Demand Hotspot - Medium,Medium,3,4,9.991666666666667
+3,Demand Hotspot - Low,Low,4,1,1.6666666666666667
